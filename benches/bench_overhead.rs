@@ -5,9 +5,9 @@
 #[path = "support/mod.rs"]
 mod support;
 
-use criterion::{criterion_group, criterion_main, Criterion};
+use criterion::{Criterion, criterion_group, criterion_main};
 use std::hint::black_box;
-use support::scenario::{self, Scale, PreparedScenario};
+use support::scenario::{self, PreparedScenario, Scale};
 use support::{baselines, bench_cell};
 
 fn bench_overhead(c: &mut Criterion) {
@@ -22,9 +22,9 @@ fn bench_overhead(c: &mut Criterion) {
             baselines::real_seq(&s),
         ];
         for r in &all {
-            bench_cell(&mut group, r.name, &p.name,
-                |b, _| b.iter(|| black_box((r.run)())),
-            );
+            bench_cell(&mut group, r.name, &p.name, |b, _| {
+                b.iter(|| black_box((r.run)()))
+            });
         }
     }
 

@@ -10,13 +10,13 @@
 #[path = "support/mod.rs"]
 mod support;
 
-use criterion::{criterion_group, criterion_main, Criterion};
-use std::hint::black_box;
-use hylic::exec::funnel;
+use criterion::{Criterion, criterion_group, criterion_main};
 use hylic::domain::shared as dom;
-use support::scenario::{self, Scale, PreparedScenario};
-use support::{baselines, bench_cell};
+use hylic::exec::funnel;
+use std::hint::black_box;
 use support::runners::Runner;
+use support::scenario::{self, PreparedScenario, Scale};
+use support::{baselines, bench_cell};
 
 fn bench_quick(c: &mut Criterion) {
     let nw = support::config::bench_workers();
@@ -25,8 +25,8 @@ fn bench_quick(c: &mut Criterion) {
         // OnArrival × k4
         let pw_arrv_k4 = funnel::Spec::for_perworker_arrival(nw)
             .with_wake::<funnel::wake::EveryK<4>>(funnel::wake::every_k::EveryKSpec);
-        let sh_arrv_k4 = funnel::Spec::for_wide_light(nw)
-            .with_wake::<funnel::wake::EveryK<4>>(funnel::wake::every_k::EveryKSpec);
+        let sh_arrv_k4 =
+            funnel::Spec::for_wide_light(nw).with_wake::<funnel::wake::EveryK<4>>(funnel::wake::every_k::EveryKSpec);
         // OnFinalize × k4
         let pw_fin_k4 = funnel::Spec::for_high_throughput(nw);
         let sh_fin_k4 = funnel::Spec::for_shared_default(nw)
@@ -47,16 +47,28 @@ fn bench_quick(c: &mut Criterion) {
 
             let runners: Vec<Runner> = vec![
                 baseline,
-                Runner { name: "funnel.pw.arrv.k4", run: Box::new(|| ses_pw_arrv.run(&p.fold, &p.treeish, &p.root)) },
-                Runner { name: "funnel.sh.arrv.k4", run: Box::new(|| ses_sh_arrv.run(&p.fold, &p.treeish, &p.root)) },
-                Runner { name: "funnel.pw.fin.k4",  run: Box::new(|| ses_pw_fin.run(&p.fold, &p.treeish, &p.root)) },
-                Runner { name: "funnel.sh.fin.k4",  run: Box::new(|| ses_sh_fin.run(&p.fold, &p.treeish, &p.root)) },
+                Runner {
+                    name: "funnel.pw.arrv.k4",
+                    run: Box::new(|| ses_pw_arrv.run(&p.fold, &p.treeish, &p.root)),
+                },
+                Runner {
+                    name: "funnel.sh.arrv.k4",
+                    run: Box::new(|| ses_sh_arrv.run(&p.fold, &p.treeish, &p.root)),
+                },
+                Runner {
+                    name: "funnel.pw.fin.k4",
+                    run: Box::new(|| ses_pw_fin.run(&p.fold, &p.treeish, &p.root)),
+                },
+                Runner {
+                    name: "funnel.sh.fin.k4",
+                    run: Box::new(|| ses_sh_fin.run(&p.fold, &p.treeish, &p.root)),
+                },
             ];
 
             for r in &runners {
-                bench_cell(&mut group, r.name, &p.name,
-                    |b, _| b.iter(|| black_box((r.run)())),
-                );
+                bench_cell(&mut group, r.name, &p.name, |b, _| {
+                    b.iter(|| black_box((r.run)()))
+                });
             }
         }
 

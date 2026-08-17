@@ -1,14 +1,14 @@
 #![allow(dead_code)]
 
+pub mod baselines;
+pub mod config;
+pub mod executor_set;
+pub mod module_sim;
+pub mod problem;
+pub mod runners;
+pub mod scenario;
 pub mod tree;
 pub mod work;
-pub mod problem;
-pub mod executor_set;
-pub mod scenario;
-pub mod runners;
-pub mod baselines;
-pub mod module_sim;
-pub mod config;
 
 use criterion::{BenchmarkGroup, BenchmarkId, measurement::WallTime};
 

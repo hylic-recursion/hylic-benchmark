@@ -1,23 +1,33 @@
 //! Rayon executor: parallel child recursion via rayon's par_iter.
 //! Shared domain only — requires Sync on graph references.
 
-use hylic::ops::{FoldOps, TreeOps};
 use hylic::domain;
 use hylic::exec::{Executor, ExecutorSpec};
+use hylic::ops::{FoldOps, TreeOps};
 
 pub struct Spec;
 
-impl Clone for Spec { fn clone(&self) -> Self { *self } }
+impl Clone for Spec {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
 impl Copy for Spec {}
 impl std::fmt::Debug for Spec {
-    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result { write!(f, "Rayon") }
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        write!(f, "Rayon")
+    }
 }
 
 impl ExecutorSpec for Spec {
     type Resource<'r> = ();
     type Session<'s> = Self;
-    fn attach(self, _: Self::Resource<'_>) -> Self::Session<'_> { self }
-    fn with_session<R>(&self, f: impl for<'s> FnOnce(&Self) -> R) -> R { f(self) }
+    fn attach(self, _: Self::Resource<'_>) -> Self::Session<'_> {
+        self
+    }
+    fn with_session<R>(&self, f: impl for<'s> FnOnce(&Self) -> R) -> R {
+        f(self)
+    }
 }
 
 impl<N, R, G> Executor<N, R, domain::Shared, G> for Spec
@@ -26,22 +36,15 @@ where
     R: Send + Sync + 'static,
     G: TreeOps<N> + Sync + 'static,
 {
-    fn run<H: 'static>(
-        &self,
-        fold: &<domain::Shared as domain::Domain<N>>::Fold<H, R>,
-        graph: &G,
-        root: &N,
-    ) -> R {
+    fn run<H: 'static>(&self, fold: &<domain::Shared as domain::Domain<N>>::Fold<H, R>, graph: &G, root: &N) -> R {
         recurse(fold, graph, root)
     }
 }
 
-fn recurse<N, H, R>(
-    fold: &(impl FoldOps<N, H, R> + Sync),
-    graph: &(impl TreeOps<N> + Sync),
-    node: &N,
-) -> R
-where N: Clone + Send + Sync, R: Send + Sync,
+fn recurse<N, H, R>(fold: &(impl FoldOps<N, H, R> + Sync), graph: &(impl TreeOps<N> + Sync), node: &N) -> R
+where
+    N: Clone + Send + Sync,
+    R: Send + Sync,
 {
     use rayon::prelude::*;
 
@@ -53,10 +56,13 @@ where N: Clone + Send + Sync, R: Send + Sync,
             fold.accumulate(&mut heap, &recurse(fold, graph, child));
         }
     } else {
-        let results: Vec<R> = children.par_iter()
+        let results: Vec<R> = children
+            .par_iter()
             .map(|c| recurse(fold, graph, c))
             .collect();
-        for r in &results { fold.accumulate(&mut heap, r); }
+        for r in &results {
+            fold.accumulate(&mut heap, r);
+        }
     }
 
     fold.finalize(&heap)

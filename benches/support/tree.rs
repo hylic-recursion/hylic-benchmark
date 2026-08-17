@@ -20,10 +20,14 @@ pub fn gen_tree(spec: &TreeSpec) -> (Arc<Vec<Vec<NodeId>>>, usize) {
         let mut new_level_end = level_end;
         for parent in level_start..level_end {
             let n_ch = spec.branch_factor.min(spec.node_count - next_id);
-            if n_ch == 0 { break; }
+            if n_ch == 0 {
+                break;
+            }
             let mut my_children = Vec::with_capacity(n_ch);
             for _ in 0..n_ch {
-                if next_id >= spec.node_count { break; }
+                if next_id >= spec.node_count {
+                    break;
+                }
                 children.push(vec![]);
                 my_children.push(next_id);
                 next_id += 1;
@@ -33,7 +37,9 @@ pub fn gen_tree(spec: &TreeSpec) -> (Arc<Vec<Vec<NodeId>>>, usize) {
         }
         level_start = level_end;
         level_end = new_level_end;
-        if level_start == level_end { break; }
+        if level_start == level_end {
+            break;
+        }
     }
 
     let count = children.len();
