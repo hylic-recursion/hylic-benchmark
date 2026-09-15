@@ -16,15 +16,9 @@ fn bench_overhead(c: &mut Criterion) {
     for def in scenario::all_scenarios(Scale::from_env()) {
         let s = PreparedScenario::from_def(&def, "sm");
         let p = s.as_problem();
-        let all = vec![
-            baselines::fused(&p),
-            baselines::hand_seq(&s),
-            baselines::real_seq(&s),
-        ];
+        let all = vec![baselines::fused(&p), baselines::hand_seq(&s), baselines::real_seq(&s)];
         for r in &all {
-            bench_cell(&mut group, r.name, &p.name, |b, _| {
-                b.iter(|| black_box((r.run)()))
-            });
+            bench_cell(&mut group, r.name, &p.name, |b, _| b.iter(|| black_box((r.run)())));
         }
     }
 

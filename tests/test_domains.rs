@@ -55,10 +55,7 @@ fn tree_children(n: &N, cb: &mut dyn FnMut(&N)) {
 fn shared_fused() {
     let fold = dom::fold(sum_init, sum_acc, sum_fin);
     let graph = hylic::graph::treeish_visit(tree_children);
-    assert_eq!(
-        dom::FUSED.run(&fold, &graph, &sample_tree()),
-        EXPECTED
-    );
+    assert_eq!(dom::FUSED.run(&fold, &graph, &sample_tree()), EXPECTED);
 }
 
 #[test]
@@ -87,20 +84,14 @@ fn shared_rayon() {
 fn local_fused() {
     let fold = hylic::domain::local::fold(sum_init, sum_acc, sum_fin);
     let graph = hylic::graph::treeish_visit(tree_children);
-    assert_eq!(
-        hylic::domain::local::FUSED.run(&fold, &graph, &sample_tree()),
-        EXPECTED
-    );
+    assert_eq!(hylic::domain::local::FUSED.run(&fold, &graph, &sample_tree()), EXPECTED);
 }
 
 #[test]
 fn local_sequential() {
     let fold = hylic::domain::local::fold(sum_init, sum_acc, sum_fin);
     let graph = hylic::graph::treeish_visit(tree_children);
-    assert_eq!(
-        hylic::domain::local::FUSED.run(&fold, &graph, &sample_tree()),
-        EXPECTED
-    );
+    assert_eq!(hylic::domain::local::FUSED.run(&fold, &graph, &sample_tree()), EXPECTED);
 }
 
 // ── Owned domain: executors ───────────────────────
@@ -109,20 +100,14 @@ fn local_sequential() {
 fn owned_fused() {
     let fold = hylic::domain::owned::fold(sum_init, sum_acc, sum_fin);
     let graph = hylic::graph::treeish_visit(tree_children);
-    assert_eq!(
-        hylic::domain::owned::FUSED.run(&fold, &graph, &sample_tree()),
-        EXPECTED
-    );
+    assert_eq!(hylic::domain::owned::FUSED.run(&fold, &graph, &sample_tree()), EXPECTED);
 }
 
 #[test]
 fn owned_sequential() {
     let fold = hylic::domain::owned::fold(sum_init, sum_acc, sum_fin);
     let graph = hylic::graph::treeish_visit(tree_children);
-    assert_eq!(
-        hylic::domain::owned::FUSED.run(&fold, &graph, &sample_tree()),
-        EXPECTED
-    );
+    assert_eq!(hylic::domain::owned::FUSED.run(&fold, &graph, &sample_tree()), EXPECTED);
 }
 
 // ── Cross-domain agreement ────────────────────────
@@ -181,22 +166,14 @@ fn shared_contramap() {
         children: vec![],
     });
     let graph = hylic::graph::treeish_visit(|_: &String, _cb: &mut dyn FnMut(&String)| {});
-    let result = dom::FUSED.run(
-        &contramapped,
-        &graph,
-        &"hello".to_string(),
-    );
+    let result = dom::FUSED.run(&contramapped, &graph, &"hello".to_string());
     assert_eq!(result, 5);
 }
 
 #[test]
 fn shared_product() {
     let sum_fold = dom::fold(sum_init, sum_acc, sum_fin);
-    let count_fold = dom::fold(
-        |_: &N| 1u32,
-        |h: &mut u32, c: &u32| *h += c,
-        |h: &u32| *h,
-    );
+    let count_fold = dom::fold(|_: &N| 1u32, |h: &mut u32, c: &u32| *h += c, |h: &u32| *h);
     let combined = sum_fold.product(&count_fold);
     let graph = hylic::graph::treeish_visit(tree_children);
     let (sum, count) = dom::FUSED.run(&combined, &graph, &sample_tree());
@@ -236,22 +213,14 @@ fn local_contramap() {
         children: vec![],
     });
     let graph = hylic::graph::treeish_visit(|_: &String, _cb: &mut dyn FnMut(&String)| {});
-    let result = hylic::domain::local::FUSED.run(
-        &contramapped,
-        &graph,
-        &"hello".to_string(),
-    );
+    let result = hylic::domain::local::FUSED.run(&contramapped, &graph, &"hello".to_string());
     assert_eq!(result, 5);
 }
 
 #[test]
 fn local_product() {
     let sum_fold = hylic::domain::local::fold(sum_init, sum_acc, sum_fin);
-    let count_fold = hylic::domain::local::fold(
-        |_: &N| 1u32,
-        |h: &mut u32, c: &u32| *h += c,
-        |h: &u32| *h,
-    );
+    let count_fold = hylic::domain::local::fold(|_: &N| 1u32, |h: &mut u32, c: &u32| *h += c, |h: &u32| *h);
     let combined = sum_fold.product(&count_fold);
     let graph = hylic::graph::treeish_visit(tree_children);
     let (sum, count) = hylic::domain::local::FUSED.run(&combined, &graph, &sample_tree());
@@ -290,16 +259,8 @@ fn transformations_agree_across_domains() {
     // product
     let sf = dom::fold(sum_init, sum_acc, sum_fin);
     let lf = hylic::domain::local::fold(sum_init, sum_acc, sum_fin);
-    let sc = dom::fold(
-        |_: &N| 1u32,
-        |h: &mut u32, c: &u32| *h += c,
-        |h: &u32| *h,
-    );
-    let lc = hylic::domain::local::fold(
-        |_: &N| 1u32,
-        |h: &mut u32, c: &u32| *h += c,
-        |h: &u32| *h,
-    );
+    let sc = dom::fold(|_: &N| 1u32, |h: &mut u32, c: &u32| *h += c, |h: &u32| *h);
+    let lc = hylic::domain::local::fold(|_: &N| 1u32, |h: &mut u32, c: &u32| *h += c, |h: &u32| *h);
     let sp = sf.product(&sc);
     let lp = lf.product(&lc);
     assert_eq!(
@@ -314,10 +275,7 @@ fn transformations_agree_across_domains() {
 fn owned_fold() {
     let fold = hylic::domain::owned::fold(sum_init, sum_acc, sum_fin);
     let graph = hylic::graph::treeish_visit(tree_children);
-    assert_eq!(
-        hylic::domain::owned::FUSED.run(&fold, &graph, &sample_tree()),
-        EXPECTED
-    );
+    assert_eq!(hylic::domain::owned::FUSED.run(&fold, &graph, &sample_tree()), EXPECTED);
 }
 
 // ── Local: fold works ─────────────────────────────
@@ -326,8 +284,5 @@ fn owned_fold() {
 fn local_fold() {
     let fold = hylic::domain::local::fold(sum_init, sum_acc, sum_fin);
     let graph = hylic::graph::treeish_visit(tree_children);
-    assert_eq!(
-        hylic::domain::local::FUSED.run(&fold, &graph, &sample_tree()),
-        EXPECTED
-    );
+    assert_eq!(hylic::domain::local::FUSED.run(&fold, &graph, &sample_tree()), EXPECTED);
 }

@@ -30,9 +30,7 @@ fn bench_modsim(c: &mut Criterion) {
             all.extend(module_sim::vanilla_baselines(&sim));
 
             for r in &all {
-                bench_cell(&mut group, r.name, &p.name, |b, _| {
-                    b.iter(|| black_box((r.run)()))
-                });
+                bench_cell(&mut group, r.name, &p.name, |b, _| b.iter(|| black_box((r.run)())));
             }
         }
 

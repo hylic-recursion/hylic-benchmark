@@ -87,16 +87,11 @@ pub fn prepare(spec: &ModuleSimSpec) -> PreparedModuleSim {
 
 fn simulate_parse(parse_work: u64, parse_io_us: u64) -> u64 {
     spin_wait_us(parse_io_us);
-    if parse_work > 0 {
-        busy_work(parse_work)
-    } else {
-        0
-    }
+    if parse_work > 0 { busy_work(parse_work) } else { 0 }
 }
 
 fn result_value(r: &ModuleResult) -> u64 {
-    r.value
-        .wrapping_add(r.children.iter().map(|c| c.value).sum::<u64>())
+    r.value.wrapping_add(r.children.iter().map(|c| c.value).sum::<u64>())
 }
 
 // -- Vanilla implementations (no hylic) --
@@ -114,15 +109,7 @@ pub fn vanilla_seq(sim: &PreparedModuleSim) -> u64 {
         let children: Vec<ModuleResult> = module
             .deps
             .iter()
-            .map(|dep| {
-                resolve(
-                    reg,
-                    dep,
-                    parse_work,
-                    parse_io_us,
-                    acc_work,
-                )
-            })
+            .map(|dep| resolve(reg, dep, parse_work, parse_io_us, acc_work))
             .collect();
         let mut total = value;
         for c in &children {
@@ -163,29 +150,13 @@ pub fn vanilla_rayon(sim: &PreparedModuleSim) -> u64 {
             module
                 .deps
                 .iter()
-                .map(|dep| {
-                    resolve(
-                        reg,
-                        dep,
-                        parse_work,
-                        parse_io_us,
-                        acc_work,
-                    )
-                })
+                .map(|dep| resolve(reg, dep, parse_work, parse_io_us, acc_work))
                 .collect()
         } else {
             module
                 .deps
                 .par_iter()
-                .map(|dep| {
-                    resolve(
-                        reg,
-                        dep,
-                        parse_work,
-                        parse_io_us,
-                        acc_work,
-                    )
-                })
+                .map(|dep| resolve(reg, dep, parse_work, parse_io_us, acc_work))
                 .collect()
         };
         let mut total = value;
@@ -230,13 +201,11 @@ pub fn hylic_fold(sim: &PreparedModuleSim) -> dom::Fold<String, u64, u64> {
 
 pub fn hylic_treeish(reg: &Arc<HashMap<String, ModuleDef>>) -> hylic::graph::Treeish<String> {
     let reg = reg.clone();
-    hylic::graph::treeish_visit(
-        move |name: &String, cb: &mut dyn FnMut(&String)| {
-            for dep in &reg[name].deps {
-                cb(dep);
-            }
-        },
-    )
+    hylic::graph::treeish_visit(move |name: &String, cb: &mut dyn FnMut(&String)| {
+        for dep in &reg[name].deps {
+            cb(dep);
+        }
+    })
 }
 
 // -- Scenario definitions --

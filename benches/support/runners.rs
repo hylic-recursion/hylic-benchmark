@@ -50,42 +50,22 @@ pub fn funnel_runners<'a, N: Clone + Send + 'static>(p: &'a BenchProblem<N>, es:
     vec![
         // PerWorker + OnArrival × wake
         funnel_variant("funnel.pw.arrv.push", p, es, s.pw_arrv),
-        funnel_variant(
-            "funnel.pw.arrv.batch",
-            p,
-            es,
-            s.pw_arrv_batch,
-        ),
+        funnel_variant("funnel.pw.arrv.batch", p, es, s.pw_arrv_batch),
         funnel_variant("funnel.pw.arrv.k4", p, es, s.pw_arrv_k4),
         funnel_variant("funnel.pw.arrv.k2", p, es, s.pw_arrv_k2),
         // Shared + OnArrival × wake
         funnel_variant("funnel.sh.arrv.push", p, es, s.sh_arrv),
-        funnel_variant(
-            "funnel.sh.arrv.batch",
-            p,
-            es,
-            s.sh_arrv_batch,
-        ),
+        funnel_variant("funnel.sh.arrv.batch", p, es, s.sh_arrv_batch),
         funnel_variant("funnel.sh.arrv.k4", p, es, s.sh_arrv_k4),
         funnel_variant("funnel.sh.arrv.k2", p, es, s.sh_arrv_k2),
         // PerWorker + OnFinalize × wake
         funnel_variant("funnel.pw.fin.push", p, es, s.pw_fin),
-        funnel_variant(
-            "funnel.pw.fin.batch",
-            p,
-            es,
-            s.pw_fin_batch,
-        ),
+        funnel_variant("funnel.pw.fin.batch", p, es, s.pw_fin_batch),
         funnel_variant("funnel.pw.fin.k4", p, es, s.pw_fin_k4),
         funnel_variant("funnel.pw.fin.k2", p, es, s.pw_fin_k2),
         // Shared + OnFinalize × wake
         funnel_variant("funnel.sh.fin.push", p, es, s.sh_fin),
-        funnel_variant(
-            "funnel.sh.fin.batch",
-            p,
-            es,
-            s.sh_fin_batch,
-        ),
+        funnel_variant("funnel.sh.fin.batch", p, es, s.sh_fin_batch),
         funnel_variant("funnel.sh.fin.k4", p, es, s.sh_fin_k4),
         funnel_variant("funnel.sh.fin.k2", p, es, s.sh_fin_k2),
     ]

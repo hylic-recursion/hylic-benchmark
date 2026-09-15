@@ -63,10 +63,7 @@ fn handrolled_seq(s: &PreparedScenario) -> u64 {
         work.do_graph();
         let mut heap = work.do_init();
         for &child in &children[node] {
-            work.do_accumulate(
-                &mut heap,
-                &recurse(children, work, child),
-            );
+            work.do_accumulate(&mut heap, &recurse(children, work, child));
         }
         work.do_finalize(&heap)
     }
@@ -81,10 +78,7 @@ fn handrolled_rayon(s: &PreparedScenario) -> u64 {
         let ch = &children[node];
         if ch.len() <= 1 {
             for &child in ch {
-                work.do_accumulate(
-                    &mut heap,
-                    &recurse(children, work, child),
-                );
+                work.do_accumulate(&mut heap, &recurse(children, work, child));
             }
         } else {
             let results: Vec<u64> = ch.par_iter().map(|&c| recurse(children, work, c)).collect();
@@ -106,10 +100,7 @@ fn realworld_seq(s: &PreparedScenario) -> u64 {
         work.do_graph();
         let mut heap = work.do_init();
         for &child in &children[node] {
-            work.do_accumulate(
-                &mut heap,
-                &resolve(children, work, child, cache),
-            );
+            work.do_accumulate(&mut heap, &resolve(children, work, child, cache));
         }
         let result = work.do_finalize(&heap);
         cache.insert(node, result);
@@ -127,10 +118,7 @@ fn realworld_rayon(s: &PreparedScenario) -> u64 {
         let ch = &children[node];
         if ch.len() <= 1 {
             for &child in ch {
-                work.do_accumulate(
-                    &mut heap,
-                    &resolve(children, work, child),
-                );
+                work.do_accumulate(&mut heap, &resolve(children, work, child));
             }
         } else {
             let results: Vec<u64> = ch.par_iter().map(|&c| resolve(children, work, c)).collect();

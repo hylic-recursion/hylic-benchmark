@@ -33,10 +33,7 @@ fn all_executors_match() {
         |h: &u64| *h,
     );
 
-    assert_eq!(
-        dom::FUSED.run(&my_fold, &graph, &tree),
-        10
-    );
+    assert_eq!(dom::FUSED.run(&my_fold, &graph, &tree), 10);
     assert_eq!(
         dom::exec(hylic_benchmark::executor::rayon::Spec).run(&my_fold, &graph, &tree),
         10
@@ -67,10 +64,7 @@ fn all_executors_vec_fold() {
 
     let tree = T::branch(
         "a",
-        vec![
-            T::branch("b", vec![T::leaf("d"), T::leaf("e")]),
-            T::leaf("c"),
-        ],
+        vec![T::branch("b", vec![T::leaf("d"), T::leaf("e")]), T::leaf("c")],
     );
     let graph = hylic::graph::treeish(|n: &T| n.children.clone());
     use hylic::prelude::{VecHeap, vec_fold};
@@ -84,10 +78,7 @@ fn all_executors_vec_fold() {
     };
     let my_fold = vec_fold(format);
 
-    assert_eq!(
-        dom::FUSED.run(&my_fold, &graph, &tree),
-        "a[b[d, e], c]"
-    );
+    assert_eq!(dom::FUSED.run(&my_fold, &graph, &tree), "a[b[d, e], c]");
     assert_eq!(
         dom::exec(hylic_benchmark::executor::rayon::Spec).run(&my_fold, &graph, &tree),
         "a[b[d, e], c]"

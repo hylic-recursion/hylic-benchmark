@@ -33,14 +33,12 @@ pub struct PreparedScenario {
 pub fn make_shared_treeish(work: &WorkSpec, children: &Arc<Vec<Vec<NodeId>>>) -> Treeish<NodeId> {
     let w = work.clone();
     let ch = children.clone();
-    hylic::graph::treeish_visit(
-        move |n: &NodeId, cb: &mut dyn FnMut(&NodeId)| {
-            w.do_graph();
-            for &child in &ch[*n] {
-                cb(&child);
-            }
-        },
-    )
+    hylic::graph::treeish_visit(move |n: &NodeId, cb: &mut dyn FnMut(&NodeId)| {
+        w.do_graph();
+        for &child in &ch[*n] {
+            cb(&child);
+        }
+    })
 }
 
 /// Build a Shared-domain fold from work.

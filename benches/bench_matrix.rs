@@ -29,9 +29,7 @@ fn bench_matrix(c: &mut Criterion) {
             let mut all = runners::all_hylic_runners(&p, &es);
             all.extend(baselines::hand_baselines(&s));
             for r in &all {
-                bench_cell(&mut group, r.name, &p.name, |b, _| {
-                    b.iter(|| black_box((r.run)()))
-                });
+                bench_cell(&mut group, r.name, &p.name, |b, _| b.iter(|| black_box((r.run)())));
             }
         }
 

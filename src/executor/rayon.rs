@@ -56,10 +56,7 @@ where
             fold.accumulate(&mut heap, &recurse(fold, graph, child));
         }
     } else {
-        let results: Vec<R> = children
-            .par_iter()
-            .map(|c| recurse(fold, graph, c))
-            .collect();
+        let results: Vec<R> = children.par_iter().map(|c| recurse(fold, graph, c)).collect();
         for r in &results {
             fold.accumulate(&mut heap, r);
         }
