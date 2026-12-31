@@ -42,16 +42,14 @@ pub const EAGER_POOL_LOCAL: &str = "hylic.eager.pool.local";
 
 // ── Thread count (match rayon's default) ────────
 
-/// Number of worker threads for all pool-based benchmarks.
-/// Reads rayon's actual thread count for exact fairness.
+/// The funnel's caller works beside its pool, rayon's waits: as many threads as rayon has.
 pub fn bench_workers() -> usize {
-    rayon::current_num_threads()
+    rayon::current_num_threads() - 1
 }
 
 // ── Baselines ────────────────────────────────────
 
 pub const HAND_SEQ: &str = "hand.seq";
-pub const HAND_RAYON: &str = "hand.rayon";
 pub const HAND_POOL: &str = "hand.pool";
 pub const REAL_SEQ: &str = "real.seq";
 pub const REAL_RAYON: &str = "real.rayon";

@@ -18,13 +18,6 @@ pub struct ModuleDef {
     pub deps: Vec<String>,
 }
 
-#[derive(Clone, Debug)]
-pub struct ModuleResult {
-    pub name: String,
-    pub value: u64,
-    pub children: Vec<ModuleResult>,
-}
-
 pub struct ModuleSimSpec {
     pub name: &'static str,
     pub module_count: usize,
@@ -90,96 +83,28 @@ fn simulate_parse(parse_work: u64, parse_io_us: u64) -> u64 {
     if parse_work > 0 { busy_work(parse_work) } else { 0 }
 }
 
-fn result_value(r: &ModuleResult) -> u64 {
-    r.value.wrapping_add(r.children.iter().map(|c| c.value).sum::<u64>())
-}
-
-// -- Vanilla implementations (no hylic) --
-
-pub fn vanilla_seq(sim: &PreparedModuleSim) -> u64 {
-    fn resolve(
-        reg: &HashMap<String, ModuleDef>,
-        name: &str,
-        parse_work: u64,
-        parse_io_us: u64,
-        acc_work: u64,
-    ) -> ModuleResult {
-        let module = &reg[name];
-        let value = simulate_parse(parse_work, parse_io_us);
-        let children: Vec<ModuleResult> = module
-            .deps
-            .iter()
-            .map(|dep| resolve(reg, dep, parse_work, parse_io_us, acc_work))
-            .collect();
-        let mut total = value;
-        for c in &children {
-            if acc_work > 0 {
-                total = total.wrapping_add(busy_work(acc_work));
-            }
-            total = total.wrapping_add(c.value);
-        }
-        ModuleResult {
-            name: name.to_string(),
-            value: total,
-            children,
-        }
-    }
-    let r = resolve(
-        &sim.registry,
-        &sim.root_name,
-        sim.spec.parse_work,
-        sim.spec.parse_io_us,
-        sim.spec.accumulate_work,
-    );
-    result_value(&r)
-}
+// -- Handrolled --
 
 pub fn vanilla_rayon(sim: &PreparedModuleSim) -> u64 {
     use rayon::prelude::*;
 
-    fn resolve(
-        reg: &Arc<HashMap<String, ModuleDef>>,
-        name: &str,
-        parse_work: u64,
-        parse_io_us: u64,
-        acc_work: u64,
-    ) -> ModuleResult {
-        let module = &reg[name];
-        let value = simulate_parse(parse_work, parse_io_us);
-        let children: Vec<ModuleResult> = if module.deps.len() <= 1 {
-            module
-                .deps
-                .iter()
-                .map(|dep| resolve(reg, dep, parse_work, parse_io_us, acc_work))
-                .collect()
+    fn resolve(reg: &HashMap<String, ModuleDef>, name: &str, spec: &ModuleSimSpec) -> u64 {
+        let deps = &reg[name].deps;
+        let mut total = simulate_parse(spec.parse_work, spec.parse_io_us);
+        let children: Vec<u64> = if deps.len() <= 1 {
+            deps.iter().map(|dep| resolve(reg, dep, spec)).collect()
         } else {
-            module
-                .deps
-                .par_iter()
-                .map(|dep| resolve(reg, dep, parse_work, parse_io_us, acc_work))
-                .collect()
+            deps.par_iter().map(|dep| resolve(reg, dep, spec)).collect()
         };
-        let mut total = value;
-        for c in &children {
-            if acc_work > 0 {
-                total = total.wrapping_add(busy_work(acc_work));
+        for child in children {
+            if spec.accumulate_work > 0 {
+                total = total.wrapping_add(busy_work(spec.accumulate_work));
             }
-            total = total.wrapping_add(c.value);
+            total = total.wrapping_add(child);
         }
-        ModuleResult {
-            name: name.to_string(),
-            value: total,
-            children,
-        }
+        total
     }
-    let r = resolve(
-        &sim.registry,
-        &sim.root_name,
-        sim.spec.parse_work,
-        sim.spec.parse_io_us,
-        sim.spec.accumulate_work,
-    );
-    result_value(&r)
+    resolve(&sim.registry, &sim.root_name, &sim.spec)
 }
 
 // -- Hylic implementation (uses shared mode dispatch) --

@@ -11,13 +11,17 @@ pub mod tree;
 pub mod work;
 
 use criterion::{BenchmarkGroup, BenchmarkId, measurement::WallTime};
+use std::hint::black_box;
 
-pub fn bench_cell<F: FnMut(&mut criterion::Bencher, &())>(
+pub fn bench_cell<N>(
     group: &mut BenchmarkGroup<'_, WallTime>,
-    mode: &str,
-    scenario: &str,
-    f: F,
+    runner: &runners::Runner,
+    problem: &problem::BenchProblem<N>,
 ) {
+    let (mode, scenario) = (runner.name, &problem.name);
     eprintln!("[bench] {mode}/{scenario}");
-    group.bench_with_input(BenchmarkId::new(mode, scenario), &(), f);
+    assert_eq!((runner.run)(), problem.expected, "{mode}/{scenario}");
+    group.bench_function(BenchmarkId::new(mode, scenario), |b| {
+        b.iter(|| black_box((runner.run)()))
+    });
 }

@@ -13,7 +13,6 @@ mod support;
 use criterion::{Criterion, criterion_group, criterion_main};
 use hylic::domain::shared as dom;
 use hylic::exec::funnel;
-use std::hint::black_box;
 use support::runners::Runner;
 use support::scenario::{self, PreparedScenario, Scale};
 use support::{baselines, bench_cell};
@@ -66,7 +65,7 @@ fn bench_quick(c: &mut Criterion) {
             ];
 
             for r in &runners {
-                bench_cell(&mut group, r.name, &p.name, |b, _| b.iter(|| black_box((r.run)())));
+                bench_cell(&mut group, r, &p);
             }
         }
 

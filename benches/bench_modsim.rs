@@ -7,7 +7,6 @@ mod support;
 
 use criterion::{Criterion, criterion_group, criterion_main};
 use hylic::exec::funnel;
-use std::hint::black_box;
 use support::executor_set::{ExecutorSet, FunnelSpecs};
 use support::{bench_cell, module_sim, runners};
 
@@ -30,7 +29,7 @@ fn bench_modsim(c: &mut Criterion) {
             all.extend(module_sim::vanilla_baselines(&sim));
 
             for r in &all {
-                bench_cell(&mut group, r.name, &p.name, |b, _| b.iter(|| black_box((r.run)())));
+                bench_cell(&mut group, r, &p);
             }
         }
 
