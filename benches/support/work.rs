@@ -1,10 +1,11 @@
 use std::hint::black_box;
 
 /// Deterministic CPU burn, the same for every runner: one copy of the code,
-/// each step waits for the last, and all of it stays in registers.
+/// each step waits for the last, and all of it stays in registers. The
+/// `black_box` keeps the compiler from merging two calls into one.
 #[inline(never)]
 pub fn busy_work(iterations: u64) -> u64 {
-    let mut x: u64 = 0xDEAD_BEEF;
+    let mut x: u64 = black_box(0xDEAD_BEEF);
     for _ in 0..iterations {
         x = (x ^ (x >> 29)).wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1);
     }
