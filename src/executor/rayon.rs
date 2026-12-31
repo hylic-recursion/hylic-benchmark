@@ -4,6 +4,7 @@ use hylic::exec::Each;
 use hylic::prelude::*;
 use rayon::prelude::*;
 
+// ANCHOR: rayon
 #[derive(Clone, Copy, Debug)]
 pub struct Rayon;
 
@@ -30,6 +31,7 @@ where
         algebra.finalize(heap)
     }
 }
+// ANCHOR_END: rayon
 
 #[test]
 fn runs_as_fused_does() {
