@@ -1,10 +1,12 @@
 use std::hint::black_box;
 
-/// Deterministic CPU burn. Returns a hash-like u64 to prevent elision.
+/// Deterministic CPU burn, the same for every runner: one copy of the code,
+/// each step waits for the last, and all of it stays in registers.
+#[inline(never)]
 pub fn busy_work(iterations: u64) -> u64 {
     let mut x: u64 = 0xDEAD_BEEF;
     for _ in 0..iterations {
-        x = black_box(x.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1));
+        x = (x ^ (x >> 29)).wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1);
     }
     x
 }
