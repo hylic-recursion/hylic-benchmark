@@ -7,6 +7,10 @@ from bench_report.collect import Table, percent
 NOTE = "★ is the fastest. ≈ is within the margin of error (95 %) of it."
 
 
+# How far behind the fastest a cell is fully red.
+RED = 0.5
+
+
 def ms(value: float) -> str:
     return f"{value * 1000:.0f}µs" if value < 1 else f"{value:.1f}ms"
 
@@ -25,13 +29,12 @@ def heatmap_fragment(table: Table, title: str, about: str) -> str:
         best, front = table.fastest(workload), table.in_front(workload)
         row = table.row(workload)
         behind = {m: table.against(workload, m, best)[0] for m in row}
-        worst = max(behind.values())
         out.append(f'<tr><td class="wl">{workload}</td>')
         for m in table.modes:
             if m not in row:
                 out.append('<td class="na">—</td>')
                 continue
-            ratio = behind[m] / worst if worst > 0 else 0
+            ratio = min(behind[m] / RED, 1)
             background = f"hsl({120 * (1 - ratio):.0f}, {55 + 15 * ratio:.0f}%, 38%)"
             cls = "cell best" if m == best else "cell front" if m in front else "cell"
             out.append(f'<td class="{cls}" style="background:{background}">{ms(table.ms(workload, m))} '
