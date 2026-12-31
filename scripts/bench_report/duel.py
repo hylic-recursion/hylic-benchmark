@@ -14,15 +14,15 @@ def verdicts(table: Table, mode: str, other: str) -> dict:
     return out
 
 
-def sentence(found: dict, subject: str, other: str) -> str:
+def sentence(found: dict, subject: str, other: str, suite: str) -> str:
     count = {w: sum(v[2] == w for v in found.values()) for w in ("faster", "even", "slower")}
-    return (f"Over {len(found)} workloads, {subject} is faster than {other} on {count['faster']}, "
+    return (f"On the {len(found)} workloads of the {suite}, {subject} is faster than {other} on {count['faster']}, "
             f"even with it on {count['even']} and slower on {count['slower']}.")
 
 
 def fragment(found: dict, subject: str, other: str, about: str) -> str:
     rows = "".join(f'<tr><td class="wl">{w}</td><td class="{word}">{diff:+.1f}%</td><td>± {margin:.1f}%</td>'
                    f'<td>{word}</td></tr>' for w, (diff, margin, word) in sorted(found.items(), key=lambda x: x[1][0]))
-    return (f'<div class="bench-heatmap"><p>{sentence(found, subject, other)}</p><table>'
+    return (f'<div class="bench-heatmap"><table>'
             f'<tr><th class="wl-header">workload</th><th>time against {other}</th><th>margin</th><th></th></tr>'
             f'{rows}</table><p class="bench-timestamp">{about}</p></div>')

@@ -71,9 +71,9 @@ GROUPS = [
 
 # The preset a user gets who chooses none, against rayon used directly.
 DUELS = {
-    "matrix": ("funnel.pw.fin.push", "real.rayon", "the default funnel", "handrolled rayon"),
-    "modsim": ("funnel.pw.fin.push", "vanilla.rayon", "the default funnel", "handrolled rayon"),
-    "overhead": ("fused", "hand.seq", "fused", "a handrolled recursion"),
+    "matrix": ("funnel.pw.fin.push", "real.rayon", "the default funnel", "handrolled rayon", "matrix"),
+    "modsim": ("funnel.pw.fin.push", "vanilla.rayon", "the default funnel", "handrolled rayon", "module simulation"),
+    "overhead": ("fused", "hand.seq", "fused", "a handrolled recursion", "matrix"),
 }
 
 
@@ -110,11 +110,11 @@ def main():
     if args.group == "matrix":
         emit_analysis(table, out, where)
     if args.group in DUELS:
-        mode, other, subject, other_name = DUELS[args.group]
+        mode, other, subject, other_name, suite = DUELS[args.group]
         found = verdicts(table, mode, other)
         (out / f"{args.group}-duel.html").write_text(fragment(found, subject, other_name, where))
-        (out / f"{args.group}-duel.txt").write_text(sentence(found, subject, other_name) + "\n")
-        print(sentence(found, subject, other_name))
+        (out / f"{args.group}-duel.txt").write_text(sentence(found, subject, other_name, suite) + "\n")
+        print(sentence(found, subject, other_name, suite))
 
 
 if __name__ == "__main__":

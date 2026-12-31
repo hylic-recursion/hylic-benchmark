@@ -3,7 +3,7 @@
 # scripts/publish-to-docs.bash — copy bench reports to hylic-docs.
 #
 # Usage:
-#   publish-to-docs.bash             # publish every bench under target/bench-latest/
+#   publish-to-docs.bash             # publish every bench under target/bench-latest/ but quick
 #   publish-to-docs.bash <bench>     # publish only <bench> (e.g. matrix, modsim)
 #
 # Requires hylic-docs to be reachable (workspace or ci mode). In single
@@ -24,7 +24,7 @@ mkdir -p "$docs__bench_results"
 published=0
 for d in "$bench_root"/*/; do
     bench="$(basename "$d")"
-    [ -d "$d/report" ] || continue
+    [ -d "$d/report" ] && [[ "$bench" != quick* ]] || continue
     if [ -n "$bench_filter" ] && [ "$bench" != "$bench_filter" ]; then
         continue
     fi

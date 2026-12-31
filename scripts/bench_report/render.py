@@ -62,7 +62,9 @@ def csv_output(table: Table) -> str:
 
 # CSS shared by all heatmap fragments — injected once by the loader
 HEATMAP_CSS = """
+.bench-heatmap { overflow-x: auto; }
 .bench-heatmap table {
+    width: max-content;
     border-collapse: collapse;
     font-family: 'SF Mono', 'Consolas', 'Monaco', monospace;
     font-size: 12px;
@@ -83,6 +85,7 @@ HEATMAP_CSS = """
     padding: 4px 10px;
     border: 1px solid #444;
     text-align: right;
+    background: #1e1e1e;
     color: #f0f0f0;
     white-space: nowrap;
 }
