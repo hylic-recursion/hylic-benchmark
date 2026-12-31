@@ -1,42 +1,32 @@
 #!/usr/bin/env python3
-"""Generate benchmark report artifacts: per-group HTML fragments, CSV, text tables.
+"""Render the results of one or more runs of a benchmark group.
 
-Each benchmark group produces:
-  {group}.html   — self-contained HTML fragment (div with heatmap table)
-  {group}.txt    — plain text table
-  {group}.csv    — raw data
+  bench-report.py --group matrix --run <dir>... --output-dir <dir>
 
-Plus a shared bench-style.css for the heatmap styling.
-
-Usage:
-  bench-report.py --criterion-dir <dir> --output-dir <dir>
-  bench-report.py --criterion-dir <dir> --output-dir <dir> --group matrix
-
-Publication to hylic-docs/book/src/bench-results/ is a separate step
-(scripts/publish-to-docs.bash); this script does not write outside
---output-dir.
+A run is a directory as bench-one.bash writes it: `criterion/` and
+`machine.json`. Several runs are one result, each from a machine of its own.
 """
 
-import argparse, sys
+import argparse
+import json
+import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 
-# Defaults assume hylic-benchmark standalone layout. In workspace mode,
-# bench-one.bash passes --criterion-dir explicitly (cargo writes to the
-# workspace target, not the per-crate target).
-_REPO_ROOT = Path(__file__).parent.parent
-DEFAULT_CRITERION_DIR = _REPO_ROOT / "target" / "criterion"
-DEFAULT_OUTPUT_DIR = _REPO_ROOT / "target" / "bench-report"
+from bench_report.analysis.axes import emit_analysis
+from bench_report.collect import Table, read_run
+from bench_report.duel import fragment, sentence, verdicts
+from bench_report.render import HEATMAP_CSS, csv_output, heatmap_fragment, text_table
 
 # Column order matches the runner definition in runners.rs / baselines.rs.
 # This is the authoritative display order for each benchmark suite.
 
 MATRIX_COLUMNS = [
     # Handrolled baselines
-    "hand.rayon", "hand.pool", "real.rayon",
+    "real.rayon",
     # Framework competitors
-    "rayon", "sheque",
+    "rayon",
     # Funnel: PerWorker + OnArrival
     "funnel.pw.arrv.push", "funnel.pw.arrv.batch", "funnel.pw.arrv.k4", "funnel.pw.arrv.k2",
     # Funnel: Shared + OnArrival
@@ -51,7 +41,7 @@ MODSIM_COLUMNS = [
     # Handrolled baseline
     "vanilla.rayon",
     # Framework competitors
-    "rayon", "sheque",
+    "rayon",
     # Funnel: PerWorker + OnArrival
     "funnel.pw.arrv.push", "funnel.pw.arrv.batch", "funnel.pw.arrv.k4", "funnel.pw.arrv.k2",
     # Funnel: Shared + OnArrival
@@ -73,69 +63,59 @@ QUICK_COLUMNS = [
 ]
 
 GROUPS = [
-    ("quick",     "quick",     "Quick — WIP improvement tracker",     QUICK_COLUMNS),
-    ("overhead",  "overhead",  "Overhead — framework cost",          OVERHEAD_COLUMNS),
-    ("matrix",    "matrix",    "Matrix — full executor comparison",   MATRIX_COLUMNS),
-    ("modsim",    "modsim",    "Module simulation — realistic workload", MODSIM_COLUMNS),
+    ("quick", "Quick", QUICK_COLUMNS),
+    ("overhead", "Overhead: the cost of the framework", OVERHEAD_COLUMNS),
+    ("matrix", "Matrix: every preset", MATRIX_COLUMNS),
+    ("modsim", "Module simulation", MODSIM_COLUMNS),
 ]
 
-def main():
-    from bench_report.collect import collect_group, group_timestamp, pivot
-    from bench_report.render import heatmap_fragment, text_table, csv_output, HEATMAP_CSS
+# The preset a user gets who chooses none, against rayon used directly.
+DUELS = {
+    "matrix": ("funnel.pw.fin.push", "real.rayon", "the default funnel", "handrolled rayon"),
+    "modsim": ("funnel.pw.fin.push", "vanilla.rayon", "the default funnel", "handrolled rayon"),
+    "overhead": ("fused", "hand.seq", "fused", "a handrolled recursion"),
+}
 
+
+def about(machines: list[dict]) -> str:
+    def each(key):
+        return ", ".join(sorted({str(m[key]) for m in machines}))
+    runs = f"{len(machines)} machines" if len(machines) > 1 else "One machine"
+    return (f"{runs}: {each('cpu')}, {each('threads')} threads. hylic {each('hylic')}, {each('rustc')}. "
+            f"{each('date')}.")
+
+
+def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument('--group', help='Process one group only (by dir name)')
-    parser.add_argument('--criterion-dir', type=Path, default=DEFAULT_CRITERION_DIR,
-                        help='Criterion results directory')
-    parser.add_argument('--output-dir', type=Path, default=DEFAULT_OUTPUT_DIR,
-                        help='Output directory for report artifacts')
+    parser.add_argument("--group", required=True, choices=[g[0] for g in GROUPS])
+    parser.add_argument("--run", type=Path, required=True, nargs="+")
+    parser.add_argument("--output-dir", type=Path, required=True)
     args = parser.parse_args()
 
-    criterion_dir = args.criterion_dir
-    output_dir = args.output_dir
+    title, columns = next((t, c) for name, t, c in GROUPS if name == args.group)
+    runs = [read_run(run / "criterion", args.group) for run in args.run]
+    if not all(runs):
+        sys.exit(f"no results of {args.group} in one of {[str(r) for r in args.run]}")
+    table = Table(runs, columns)
+    where = about([json.loads((run / "machine.json").read_text()) for run in args.run])
 
-    groups = GROUPS
-    if args.group:
-        groups = [(fp, dn, t, co) for fp, dn, t, co in GROUPS if dn == args.group]
-        if not groups:
-            print(f"Unknown group: {args.group}", file=sys.stderr)
-            print(f"Available: {', '.join(dn for _, dn, _, _ in GROUPS)}", file=sys.stderr)
-            sys.exit(1)
+    out = args.output_dir
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "bench-style.css").write_text(HEATMAP_CSS)
+    (out / f"{args.group}.html").write_text(heatmap_fragment(table, title, where))
+    (out / f"{args.group}.csv").write_text(csv_output(table))
+    text = text_table(table, where)
+    (out / f"{args.group}.txt").write_text(text)
+    print(text)
+    if args.group == "matrix":
+        emit_analysis(table, out, where)
+    if args.group in DUELS:
+        mode, other, subject, other_name = DUELS[args.group]
+        found = verdicts(table, mode, other)
+        (out / f"{args.group}-duel.html").write_text(fragment(found, subject, other_name, where))
+        (out / f"{args.group}-duel.txt").write_text(sentence(found, subject, other_name) + "\n")
+        print(sentence(found, subject, other_name))
 
-    output_dir.mkdir(parents=True, exist_ok=True)
-    (output_dir / "bench-style.css").write_text(HEATMAP_CSS)
-
-    found_any = False
-    for file_prefix, dir_name, title, column_order in groups:
-        results = collect_group(criterion_dir, dir_name)
-        if not results:
-            print(f"  (no results for {dir_name})", file=sys.stderr)
-            continue
-        found_any = True
-
-        workloads, modes, data = pivot(results, column_order)
-        timestamp = group_timestamp(criterion_dir, dir_name)
-
-        html = heatmap_fragment(workloads, modes, data, title=title, timestamp=timestamp)
-        (output_dir / f"{file_prefix}.html").write_text(html)
-
-        txt = text_table(workloads, modes, data)
-        (output_dir / f"{file_prefix}.txt").write_text(txt)
-        print(f"=== {title} ===")
-        print(txt)
-
-        # Emit interactive analysis for the matrix group
-        if dir_name == "matrix":
-            from bench_report.analysis.axes import emit_analysis
-            emit_analysis(workloads, modes, data, output_dir, timestamp)
-
-        (output_dir / f"{file_prefix}.csv").write_text(csv_output(results))
-
-    if not found_any:
-        print("No benchmark results found.", file=sys.stderr)
-        sys.exit(1)
-
-    print(f"Report artifacts in: {output_dir}")
 
 if __name__ == "__main__":
     main()

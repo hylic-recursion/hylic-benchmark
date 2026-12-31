@@ -7,6 +7,7 @@
 # Produces:
 #   <output-dir>/raw.txt       — full criterion output (also streamed to terminal)
 #   <output-dir>/criterion/    — criterion JSON snapshot (no stale entries)
+#   <output-dir>/machine.json  — where it ran
 #   <output-dir>/report/       — text table, HTML heatmap, CSV
 #
 # Env (defaults shown):
@@ -56,11 +57,12 @@ rm -rf "$output_dir/criterion"
 mkdir -p "$output_dir/criterion"
 cp -r "$criterion_dir/$group_name" "$output_dir/criterion/$group_name"
 
-mkdir -p "$output_dir/report"
+cargo metadata --format-version 1 | python3 "$repo__hylic_benchmark/scripts/machine.py" \
+    >"$output_dir/machine.json"
+
+rm -rf "$output_dir/report"
 python3 "$repo__hylic_benchmark/scripts/bench-report.py" \
-    --group "$group_name" \
-    --criterion-dir "$output_dir/criterion" \
-    --output-dir "$output_dir/report" \
+    --group "$group_name" --run "$output_dir" --output-dir "$output_dir/report" \
     2>&1 | tee -a "$output_dir/raw.txt"
 
 log "$bench_name complete"

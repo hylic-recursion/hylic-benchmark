@@ -2,12 +2,14 @@
 
 Criterion harness for [`hylic`](https://github.com/hylic-recursion/hylic). Not published to crates.io; lives next to the core crate so the benchmark workloads can call into internal APIs (`Funnel::Pool::with`, `StealQueue`, the per-policy `Spec` constructors) directly.
 
-Three benches:
+Four benches:
 
-- **Overhead** — pits `Fused` against handrolled single-threaded recursions, then lists `Funnel`, `Rayon`, and a scoped pool on the same scenarios. Establishes how much the closure-based Fold/Treeish indirection costs against a hand-written `fn rec(node) -> R`. Across the rows, `Fused` is within ±20% of `hand.seq` (faster on most), and `hylic-rayon` is within ±15% of `real.rayon` on most rows with a worst-case +33%.
-- **Matrix** — sixteen `Funnel` policy variants × fourteen workload scenarios, each row marking the winner and showing every other entry as a percentage from it. The shape of which preset wins which row is the substance: shallow-wide rows want `Shared` queues with `OnArrival`, deep-narrow rows want `PerWorker` with `OnFinalize`, and the wake axis can move a row by 10–30% on its own. Rendered output includes an interactive viewer that marginalises on any axis.
-- **Module-sim** — eight workloads on a synthetic dependency-graph resolver, parameterised on (sparse vs dense graph) × (fast vs slow per-node work). On the four `_fast` rows `Funnel` variants take three of the four winners; on the `_slow` rows the runners cluster because per-node work dominates scheduling.
-- **Quick** — five runners over nine scenarios, fast enough for development iteration. Has a multi-revision A/B mode (`make bench-quick-light-ab label=gitref`) that rebuilds older `hylic` revisions and lays them next to the current run.
+- **Overhead**: `fused` against handwritten sequential recursions.
+- **Matrix**: the sixteen `Funnel` presets, rayon through hylic and rayon by hand, over fourteen workloads.
+- **Module-sim**: a synthetic module resolver, sparse or dense, with cheap or expensive nodes.
+- **Quick**: five runners over nine workloads, for development. `make bench-quick-light-ab` compares revisions of `hylic`.
+
+All parallel runners get the same number of threads. The fastest of a row has the star, and whatever is within the margin of error of it is marked `≈`.
 
 Rendered output, including the interactive Matrix viewer and the rendered tables, is published with the docs site:
 **[Benchmark results](https://hylic-recursion.github.io/hylic-docs/cookbook/benchmarks.html)**.

@@ -1,98 +1,62 @@
-"""Render benchmark data into HTML fragments and text tables."""
+"""Tables as HTML fragments, text and CSV."""
 
-from datetime import datetime
+from html import escape
+
+from bench_report.collect import Table, percent
+
+NOTE = "★ is the fastest. ≈ is within the margin of error (95 %) of it."
 
 
-def heatmap_fragment(workloads, modes, data, title="", timestamp=None) -> str:
-    """Produce a self-contained HTML <div> with a colored heatmap table.
+def ms(value: float) -> str:
+    return f"{value * 1000:.0f}µs" if value < 1 else f"{value:.1f}ms"
 
-    Design:
-    - Green-to-red gradient by row (best → worst)
-    - Best cell: gold border + star marker
-    - All cells show absolute time + delta from best
-    """
-    lines = []
-    if title:
-        lines.append(f'<div class="bench-heatmap" data-title="{title}">')
-    else:
-        lines.append('<div class="bench-heatmap">')
 
-    lines.append('<table>')
-    lines.append('<tr><th class="wl-header">workload</th>')
-    for m in modes:
-        lines.append(f'<th>{m}</th>')
-    lines.append('</tr>')
+def marked(table: Table, workload, mode, best, front) -> str:
+    if mode == best:
+        return "★"
+    diff, _ = table.against(workload, mode, best)
+    return ("≈ " if mode in front else "") + f"+{percent(diff):.0f}%"
 
-    for wl in workloads:
-        row_vals = {m: data[(wl, m)] for m in modes if (wl, m) in data}
-        if not row_vals:
-            continue
-        best = min(row_vals.values())
-        worst = max(row_vals.values())
 
-        lines.append(f'<tr><td class="wl">{wl}</td>')
-        for m in modes:
-            if (wl, m) not in data:
-                lines.append('<td class="na">—</td>')
+def heatmap_fragment(table: Table, title: str, about: str) -> str:
+    out = [f'<div class="bench-heatmap" data-title="{escape(title)}">', "<table>",
+           '<tr><th class="wl-header">workload</th>' + "".join(f"<th>{m}</th>" for m in table.modes) + "</tr>"]
+    for workload in table.workloads:
+        best, front = table.fastest(workload), table.in_front(workload)
+        row = table.row(workload)
+        behind = {m: table.against(workload, m, best)[0] for m in row}
+        worst = max(behind.values())
+        out.append(f'<tr><td class="wl">{workload}</td>')
+        for m in table.modes:
+            if m not in row:
+                out.append('<td class="na">—</td>')
                 continue
-
-            v = data[(wl, m)]
-            ratio = (v - best) / (worst - best) if worst > best else 0
-            hue = 120 * (1 - ratio)
-            sat = 55 + 15 * ratio  # more saturated as worse
-            bg = f"hsl({hue:.0f}, {sat:.0f}%, 38%)"
-
-            delta = ((v / best) - 1) * 100
-            is_best = delta < 0.5
-
-            if is_best:
-                cls = "cell best"
-                label = f"★ {v:.1f}ms"
-            else:
-                cls = "cell"
-                label = f"{v:.1f}ms <span class='delta'>+{delta:.0f}%</span>"
-
-            lines.append(f'<td class="{cls}" style="background:{bg}">{label}</td>')
-
-        lines.append('</tr>')
-
-    lines.append('</table>')
-    if timestamp:
-        lines.append(f'<p class="bench-timestamp">Generated: {timestamp}</p>')
-    lines.append('</div>')
-    return '\n'.join(lines)
+            ratio = behind[m] / worst if worst > 0 else 0
+            background = f"hsl({120 * (1 - ratio):.0f}, {55 + 15 * ratio:.0f}%, 38%)"
+            cls = "cell best" if m == best else "cell front" if m in front else "cell"
+            out.append(f'<td class="{cls}" style="background:{background}">{ms(table.ms(workload, m))} '
+                       f'<span class="delta">{marked(table, workload, m, best, front)}</span></td>')
+        out.append("</tr>")
+    out += ["</table>", f'<p class="bench-timestamp">{NOTE} {escape(about)}</p>', "</div>"]
+    return "\n".join(out)
 
 
-def text_table(workloads, modes, data) -> str:
-    """Plain text comparison table."""
-    col_w = 18
-    header = f"{'workload':<25}" + "".join(f"{m:>{col_w}}" for m in modes)
-    lines = [header, "-" * len(header)]
-    for wl in workloads:
-        row_vals = {m: data[(wl, m)] for m in modes if (wl, m) in data}
-        if not row_vals:
-            continue
-        best = min(row_vals.values())
-        cells = []
-        for m in modes:
-            if (wl, m) in data:
-                v = data[(wl, m)]
-                delta = ((v / best) - 1) * 100
-                if delta < 0.5:
-                    cells.append(f"{v:>8.1f}ms  (best)")
-                else:
-                    cells.append(f"{v:>8.1f}ms (+{delta:.0f}%)")
-            else:
-                cells.append(f"{'n/a':>{col_w}}")
-        lines.append(f"{wl:<25}" + "".join(f"{c:>{col_w}}" for c in cells))
-    return "\n".join(lines) + "\n"
+def text_table(table: Table, about: str) -> str:
+    width = max(18, *(len(m) + 2 for m in table.modes))
+    lines = [f"{'workload':<16}" + "".join(f"{m:>{width}}" for m in table.modes)]
+    lines.append("-" * len(lines[0]))
+    for workload in table.workloads:
+        best, front = table.fastest(workload), table.in_front(workload)
+        cells = [f"{ms(table.ms(workload, m))} {marked(table, workload, m, best, front):>7}"
+                 if table.has(workload, m) else "n/a" for m in table.modes]
+        lines.append(f"{workload:<16}" + "".join(f"{c:>{width}}" for c in cells))
+    return "\n".join(lines) + f"\n\n{NOTE}\n{about}\n"
 
 
-def csv_output(results) -> str:
-    """CSV format."""
-    lines = ["workload,mode,mean_ms"]
-    for r in results:
-        lines.append(f"{r['workload']},{r['mode']},{r['mean_ms']:.2f}")
+def csv_output(table: Table) -> str:
+    lines = ["workload,mode,run,mean_ms,relative_error"]
+    for nth, run in enumerate(table.runs, 1):
+        lines += [f"{w},{m},{nth},{mean:.4f},{error:.5f}" for (w, m), (mean, error) in sorted(run.items())]
     return "\n".join(lines) + "\n"
 
 
@@ -132,11 +96,17 @@ HEATMAP_CSS = """
     background: #1e1e1e;
     color: #555;
 }
+.bench-heatmap td.front {
+    border: 2px solid #b8a04a;
+}
 .bench-heatmap td.best {
     border: 2px solid #ffd700;
     font-weight: 700;
     color: #fff;
 }
+.bench-heatmap td.faster { background: #1f6b3a; }
+.bench-heatmap td.even { background: #4a4a4a; }
+.bench-heatmap td.slower { background: #8a3a2a; }
 .bench-heatmap .delta {
     color: #ccc;
     font-size: 10px;
