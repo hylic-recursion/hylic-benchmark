@@ -6,16 +6,21 @@
 mod support;
 
 use criterion::{Criterion, criterion_group, criterion_main};
-use support::scenario::{self, PreparedScenario, Scale};
+use hylic::prelude::Fused;
+use support::runners::runner;
+use support::scenario::{self, Scale};
 use support::{baselines, bench_cell};
 
 fn bench_overhead(c: &mut Criterion) {
     let mut group = c.benchmark_group("overhead");
 
     for def in scenario::all_scenarios(Scale::from_env()) {
-        let s = PreparedScenario::from_def(&def, "sm");
-        let p = s.as_problem();
-        let all = vec![baselines::fused(&p), baselines::hand_seq(&s), baselines::real_seq(&s)];
+        let p = scenario::prepare(&def, "sm");
+        let all = vec![
+            runner("fused", &p, Fused),
+            baselines::hand_seq(&p),
+            baselines::real_seq(&p),
+        ];
         for r in &all {
             bench_cell(&mut group, r, &p);
         }

@@ -11,10 +11,9 @@
 mod support;
 
 use criterion::{Criterion, criterion_group, criterion_main};
-use hylic::domain::shared as dom;
 use hylic::exec::funnel;
-use support::runners::Runner;
-use support::scenario::{self, PreparedScenario, Scale};
+use support::runners::{Runner, runner};
+use support::scenario::{self, Scale};
 use support::{baselines, bench_cell};
 
 fn bench_quick(c: &mut Criterion) {
@@ -34,34 +33,14 @@ fn bench_quick(c: &mut Criterion) {
         let mut group = c.benchmark_group("quick");
 
         for def in scenario::quick_scenarios(Scale::from_env()) {
-            let s = PreparedScenario::from_def(&def, "sm");
-            let p = s.as_problem();
-
-            let baseline = baselines::real_rayon(&s);
-
-            let ses_pw_arrv = dom::exec(pw_arrv_k4).attach(fpool);
-            let ses_sh_arrv = dom::exec(sh_arrv_k4).attach(fpool);
-            let ses_pw_fin = dom::exec(pw_fin_k4).attach(fpool);
-            let ses_sh_fin = dom::exec(sh_fin_k4).attach(fpool);
+            let p = scenario::prepare(&def, "sm");
 
             let runners: Vec<Runner> = vec![
-                baseline,
-                Runner {
-                    name: "funnel.pw.arrv.k4",
-                    run: Box::new(|| ses_pw_arrv.run(&p.fold, &p.treeish, &p.root)),
-                },
-                Runner {
-                    name: "funnel.sh.arrv.k4",
-                    run: Box::new(|| ses_sh_arrv.run(&p.fold, &p.treeish, &p.root)),
-                },
-                Runner {
-                    name: "funnel.pw.fin.k4",
-                    run: Box::new(|| ses_pw_fin.run(&p.fold, &p.treeish, &p.root)),
-                },
-                Runner {
-                    name: "funnel.sh.fin.k4",
-                    run: Box::new(|| ses_sh_fin.run(&p.fold, &p.treeish, &p.root)),
-                },
+                baselines::real_rayon(&p),
+                runner("funnel.pw.arrv.k4", &p, pw_arrv_k4.attach(fpool)),
+                runner("funnel.sh.arrv.k4", &p, sh_arrv_k4.attach(fpool)),
+                runner("funnel.pw.fin.k4", &p, pw_fin_k4.attach(fpool)),
+                runner("funnel.sh.fin.k4", &p, sh_fin_k4.attach(fpool)),
             ];
 
             for r in &runners {

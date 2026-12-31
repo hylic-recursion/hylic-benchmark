@@ -26,7 +26,7 @@ fn bench_modsim(c: &mut Criterion) {
             let p = module_sim::as_problem(&sim);
 
             let mut all = runners::all_hylic_runners(&p, &es);
-            all.extend(module_sim::vanilla_baselines(&sim));
+            all.push(module_sim::by_hand(&sim));
 
             for r in &all {
                 bench_cell(&mut group, r, &p);

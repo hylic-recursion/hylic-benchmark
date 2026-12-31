@@ -1,5 +1,4 @@
-use hylic::domain::shared as dom;
-use hylic::graph::Treeish;
+use hylic::prelude::*;
 use std::sync::Arc;
 
 use super::problem::BenchProblem;
@@ -14,73 +13,46 @@ pub struct ScenarioDef {
     pub work: WorkSpec,
 }
 
-/// Ready-to-run scenario with pre-built tree and Shared-domain fold/treeish.
-///
-/// Domain variants (Local, Owned) are constructed in hylic_runners
-/// directly from `work` + `children` — same single layer of indirection.
-pub struct PreparedScenario {
-    pub name: String,
+/// ψ
+pub struct Adjacency {
     pub children: Arc<Vec<Vec<NodeId>>>,
-    pub node_count: usize,
     pub work: WorkSpec,
-    pub fold: dom::Fold<NodeId, u64, u64>,
-    pub treeish: Treeish<NodeId>,
-    pub root: NodeId,
-    pub expected: u64,
 }
 
-/// Build a Shared-domain treeish from work + children.
-pub fn make_shared_treeish(work: &WorkSpec, children: &Arc<Vec<Vec<NodeId>>>) -> Treeish<NodeId> {
-    let w = work.clone();
-    let ch = children.clone();
-    hylic::graph::treeish_visit(move |n: &NodeId, cb: &mut dyn FnMut(&NodeId)| {
-        w.do_graph();
-        for &child in &ch[*n] {
-            cb(&child);
-        }
-    })
-}
-
-/// Build a Shared-domain fold from work.
-pub fn make_shared_fold(work: &WorkSpec) -> dom::Fold<NodeId, u64, u64> {
-    let w1 = work.clone();
-    let w2 = work.clone();
-    let w3 = work.clone();
-    dom::fold(
-        move |_node: &NodeId| w1.do_init(),
-        move |heap: &mut u64, child: &u64| w2.do_accumulate(heap, child),
-        move |heap: &u64| w3.do_finalize(heap),
-    )
-}
-
-impl PreparedScenario {
-    pub fn from_def(def: &ScenarioDef, label: &str) -> Self {
-        let (children, node_count) = tree::gen_tree(&def.tree);
-        let treeish = make_shared_treeish(&def.work, &children);
-        let fold = make_shared_fold(&def.work);
-        let expected = dom::FUSED.run(&fold, &treeish, &0);
-
-        PreparedScenario {
-            name: format!("{}/{}", def.moniker, label),
-            children,
-            node_count,
-            work: def.work.clone(),
-            fold,
-            treeish,
-            root: 0,
-            expected,
-        }
+impl Coalgebra<NodeId> for Adjacency {
+    fn visit(&self, node: &NodeId, f: &mut dyn FnMut(NodeId)) {
+        self.work.do_graph();
+        self.children[*node].iter().copied().for_each(f)
     }
+}
 
-    pub fn as_problem(&self) -> BenchProblem<NodeId> {
-        BenchProblem {
-            name: self.name.clone(),
-            fold: self.fold.clone(),
-            treeish: self.treeish.clone(),
-            root: self.root,
-            expected: self.expected,
-        }
+/// φ
+pub struct Working(pub WorkSpec);
+
+impl Algebra<NodeId> for Working {
+    type Heap = u64;
+    type Out = u64;
+    fn init(&self, _: &NodeId) -> u64 {
+        self.0.do_init()
     }
+    fn accumulate(&self, heap: &mut u64, result: u64) {
+        self.0.do_accumulate(heap, &result)
+    }
+    fn finalize(&self, heap: u64) -> u64 {
+        self.0.do_finalize(&heap)
+    }
+}
+
+pub type Scenario = BenchProblem<NodeId, Adjacency, Working>;
+
+pub fn prepare(def: &ScenarioDef, label: &str) -> Scenario {
+    let (children, _) = tree::gen_tree(&def.tree);
+    let work = def.work.clone();
+    let graph = Adjacency {
+        children,
+        work: work.clone(),
+    };
+    BenchProblem::new(format!("{}/{}", def.moniker, label), hylo(graph, Working(work)), 0)
 }
 
 // ── Scenario catalog ───────────────────────────────────────

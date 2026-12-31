@@ -1,66 +1,43 @@
-//! Rayon executor: parallel child recursion via rayon's par_iter.
-//! Shared domain only — requires Sync on graph references.
+//! `par_iter` over the children of each node.
 
-use hylic::domain;
-use hylic::exec::{Executor, ExecutorSpec};
-use hylic::ops::{FoldOps, TreeOps};
+use hylic::exec::Each;
+use hylic::prelude::*;
+use rayon::prelude::*;
 
-pub struct Spec;
+#[derive(Clone, Copy, Debug)]
+pub struct Rayon;
 
-impl Clone for Spec {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-impl Copy for Spec {}
-impl std::fmt::Debug for Spec {
-    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
-        write!(f, "Rayon")
-    }
-}
-
-impl ExecutorSpec for Spec {
-    type Resource<'r> = ();
-    type Session<'s> = Self;
-    fn attach(self, _: Self::Resource<'_>) -> Self::Session<'_> {
-        self
-    }
-    fn with_session<R>(&self, f: impl FnOnce(&Self) -> R) -> R {
-        f(self)
-    }
-}
-
-impl<N, R, G> Executor<N, R, domain::Shared, G> for Spec
+impl<N, G, A> Executor<N, G, A> for Rayon
 where
-    N: Clone + Send + Sync + 'static,
-    R: Send + Sync + 'static,
-    G: TreeOps<N> + Sync + 'static,
+    N: Send,
+    G: Coalgebra<N> + Sync,
+    A: Algebra<N> + Sync,
+    A::Out: Send,
 {
-    fn run<H: 'static>(&self, fold: &<domain::Shared as domain::Domain<N>>::Fold<H, R>, graph: &G, root: &N) -> R {
-        recurse(fold, graph, root)
+    fn forest(&self, graph: &G, algebra: &A, mut heap: A::Heap, roots: &mut Each<N>) -> A::Out {
+        let mut nodes = Vec::new();
+        roots(&mut |n| nodes.push(n));
+        if nodes.len() < 2 {
+            for n in nodes {
+                algebra.accumulate(&mut heap, self.run(graph, algebra, n));
+            }
+        } else {
+            let results: Vec<_> = nodes.into_par_iter().map(|n| self.run(graph, algebra, n)).collect();
+            for r in results {
+                algebra.accumulate(&mut heap, r);
+            }
+        }
+        algebra.finalize(heap)
     }
 }
 
-fn recurse<N, H, R>(fold: &(impl FoldOps<N, H, R> + Sync), graph: &(impl TreeOps<N> + Sync), node: &N) -> R
-where
-    N: Clone + Send + Sync,
-    R: Send + Sync,
-{
-    use rayon::prelude::*;
-
-    let mut heap = fold.init(node);
-    let children = graph.apply(node);
-
-    if children.len() <= 1 {
-        for child in &children {
-            fold.accumulate(&mut heap, &recurse(fold, graph, child));
-        }
-    } else {
-        let results: Vec<R> = children.par_iter().map(|c| recurse(fold, graph, c)).collect();
-        for r in &results {
-            fold.accumulate(&mut heap, r);
-        }
-    }
-
-    fold.finalize(&heap)
+#[test]
+fn runs_as_fused_does() {
+    let show = fold(
+        u32::to_string,
+        |h: &mut String, r: String| *h += &format!("({r})"),
+        |h| h,
+    );
+    let h = hylo(treeish(|n: &u32| 0..*n), show);
+    assert_eq!(h.run(&Rayon, 5), h.run(&Fused, 5));
 }

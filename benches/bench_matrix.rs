@@ -8,7 +8,7 @@ mod support;
 use criterion::{Criterion, criterion_group, criterion_main};
 use hylic::exec::funnel;
 use support::executor_set::{ExecutorSet, FunnelSpecs};
-use support::scenario::{self, PreparedScenario, Scale};
+use support::scenario::{self, Scale};
 use support::{baselines, bench_cell, runners};
 
 fn bench_matrix(c: &mut Criterion) {
@@ -23,10 +23,9 @@ fn bench_matrix(c: &mut Criterion) {
         let mut group = c.benchmark_group("matrix");
 
         for def in scenario::all_scenarios(Scale::from_env()) {
-            let s = PreparedScenario::from_def(&def, "sm");
-            let p = s.as_problem();
+            let p = scenario::prepare(&def, "sm");
             let mut all = runners::all_hylic_runners(&p, &es);
-            all.extend(baselines::hand_baselines(&s));
+            all.push(baselines::real_rayon(&p));
             for r in &all {
                 bench_cell(&mut group, r, &p);
             }

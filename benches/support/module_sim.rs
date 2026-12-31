@@ -1,13 +1,11 @@
-//! Simulated module resolution benchmark.
-//!
-//! Two implementations of the same problem:
-//! - "vanilla": written as a day-to-day Rust developer would, no hylic
-//! - "hylic": using SeedGraph + Fold + dom:: executor
+//! A module resolver, simulated: with hylic and by hand.
 
-use hylic::domain::shared as dom;
+use hylic::prelude::*;
 use std::collections::HashMap;
 use std::sync::Arc;
 
+use super::problem::BenchProblem;
+use super::runners::Runner;
 use super::work::{busy_work, spin_wait_us};
 
 // -- Shared types --
@@ -107,30 +105,39 @@ pub fn vanilla_rayon(sim: &PreparedModuleSim) -> u64 {
     resolve(&sim.registry, &sim.root_name, &sim.spec)
 }
 
-// -- Hylic implementation (uses shared mode dispatch) --
+// -- With hylic --
 
-pub fn hylic_fold(sim: &PreparedModuleSim) -> dom::Fold<String, u64, u64> {
-    let pw = sim.spec.parse_work;
-    let pio = sim.spec.parse_io_us;
-    let aw = sim.spec.accumulate_work;
-    let init = move |_name: &String| -> u64 { simulate_parse(pw, pio) };
-    let acc = move |heap: &mut u64, child: &u64| {
-        if aw > 0 {
-            *heap = heap.wrapping_add(busy_work(aw));
-        }
-        *heap = heap.wrapping_add(*child);
-    };
-    let fin = |heap: &u64| -> u64 { *heap };
-    dom::fold(init, acc, fin)
+/// ψ
+pub struct Requires(Arc<HashMap<String, ModuleDef>>);
+
+impl Coalgebra<String> for Requires {
+    fn visit(&self, name: &String, f: &mut dyn FnMut(String)) {
+        self.0[name].deps.iter().cloned().for_each(f)
+    }
 }
 
-pub fn hylic_treeish(reg: &Arc<HashMap<String, ModuleDef>>) -> hylic::graph::Treeish<String> {
-    let reg = reg.clone();
-    hylic::graph::treeish_visit(move |name: &String, cb: &mut dyn FnMut(&String)| {
-        for dep in &reg[name].deps {
-            cb(dep);
+/// φ
+pub struct Resolving {
+    parse_work: u64,
+    parse_io_us: u64,
+    accumulate_work: u64,
+}
+
+impl Algebra<String> for Resolving {
+    type Heap = u64;
+    type Out = u64;
+    fn init(&self, _: &String) -> u64 {
+        simulate_parse(self.parse_work, self.parse_io_us)
+    }
+    fn accumulate(&self, heap: &mut u64, result: u64) {
+        if self.accumulate_work > 0 {
+            *heap = heap.wrapping_add(busy_work(self.accumulate_work));
         }
-    })
+        *heap = heap.wrapping_add(result);
+    }
+    fn finalize(&self, heap: u64) -> u64 {
+        heap
+    }
 }
 
 // -- Scenario definitions --
@@ -205,25 +212,19 @@ pub fn all_module_scenarios(large: bool) -> Vec<ModuleSimSpec> {
     ]
 }
 
-/// Build a BenchProblem<String> from a prepared module sim.
-pub fn as_problem(sim: &PreparedModuleSim) -> super::problem::BenchProblem<String> {
-    let fold = hylic_fold(sim);
-    let treeish = hylic_treeish(&sim.registry);
-    let expected = dom::FUSED.run(&fold, &treeish, &sim.root_name);
-    super::problem::BenchProblem {
-        name: sim.name.clone(),
-        fold,
-        treeish,
-        root: sim.root_name.clone(),
-        expected,
-    }
+pub fn as_problem(sim: &PreparedModuleSim) -> BenchProblem<String, Requires, Resolving> {
+    let resolving = Resolving {
+        parse_work: sim.spec.parse_work,
+        parse_io_us: sim.spec.parse_io_us,
+        accumulate_work: sim.spec.accumulate_work,
+    };
+    let pair = hylo(Requires(sim.registry.clone()), resolving);
+    BenchProblem::new(sim.name.clone(), pair, sim.root_name.clone())
 }
 
-/// Vanilla baselines (domain-specific, no hylic).
-pub fn vanilla_baselines<'a>(sim: &'a PreparedModuleSim) -> Vec<super::runners::Runner<'a>> {
-    use super::runners::Runner;
-    vec![Runner {
+pub fn by_hand(sim: &PreparedModuleSim) -> Runner<'_> {
+    Runner {
         name: "vanilla.rayon",
         run: Box::new(|| vanilla_rayon(sim)),
-    }]
+    }
 }

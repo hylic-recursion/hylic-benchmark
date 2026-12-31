@@ -1,57 +1,34 @@
-//! Handrolled baselines — problem-specific, not generic over N.
-//!
-//! These bypass the hylic fold/treeish abstraction entirely,
-//! operating on raw adjacency lists or domain-specific data.
-//! They exist to measure framework overhead.
+//! The workloads written by hand, without hylic.
 
-use super::problem::BenchProblem;
 use super::runners::Runner;
-use super::scenario::PreparedScenario;
+use super::scenario::Scenario;
 use super::tree::NodeId;
 use super::work::WorkSpec;
 
-// ── Fused executor (hylic sequential baseline) ──────
-
-pub fn fused<'a, N: Clone + 'static>(p: &'a BenchProblem<N>) -> Runner<'a> {
-    use hylic::domain::shared as dom;
-    Runner {
-        name: "fused",
-        run: Box::new(|| dom::FUSED.run(&p.fold, &p.treeish, &p.root)),
-    }
-}
-
-// ── Handrolled baselines (no hylic, raw recursion) ──
-
-pub fn hand_seq<'a>(s: &'a PreparedScenario) -> Runner<'a> {
+pub fn hand_seq(s: &Scenario) -> Runner<'_> {
     Runner {
         name: "hand.seq",
         run: Box::new(|| handrolled_seq(s)),
     }
 }
 
-pub fn real_seq<'a>(s: &'a PreparedScenario) -> Runner<'a> {
+pub fn real_seq(s: &Scenario) -> Runner<'_> {
     Runner {
         name: "real.seq",
         run: Box::new(|| realworld_seq(s)),
     }
 }
 
-pub fn real_rayon<'a>(s: &'a PreparedScenario) -> Runner<'a> {
+pub fn real_rayon(s: &Scenario) -> Runner<'_> {
     Runner {
         name: "real.rayon",
         run: Box::new(|| realworld_rayon(s)),
     }
 }
 
-/// Parallel handrolled baselines for the matrix benchmark.
-/// Sequential baselines (hand.seq, real.seq) are in the overhead suite only.
-pub fn hand_baselines<'a>(s: &'a PreparedScenario) -> Vec<Runner<'a>> {
-    vec![real_rayon(s)]
-}
-
 // ── Implementations ─────────────────────────────────
 
-fn handrolled_seq(s: &PreparedScenario) -> u64 {
+fn handrolled_seq(s: &Scenario) -> u64 {
     fn recurse(children: &[Vec<NodeId>], work: &WorkSpec, node: NodeId) -> u64 {
         work.do_graph();
         let mut heap = work.do_init();
@@ -60,10 +37,10 @@ fn handrolled_seq(s: &PreparedScenario) -> u64 {
         }
         work.do_finalize(&heap)
     }
-    recurse(&s.children, &s.work, s.root)
+    recurse(&s.pair.graph.children, &s.pair.graph.work, s.root)
 }
 
-fn realworld_seq(s: &PreparedScenario) -> u64 {
+fn realworld_seq(s: &Scenario) -> u64 {
     use std::collections::HashMap;
     fn resolve(children: &[Vec<NodeId>], work: &WorkSpec, node: NodeId, cache: &mut HashMap<NodeId, u64>) -> u64 {
         if let Some(&v) = cache.get(&node) {
@@ -79,10 +56,10 @@ fn realworld_seq(s: &PreparedScenario) -> u64 {
         result
     }
     let mut cache = HashMap::new();
-    resolve(&s.children, &s.work, s.root, &mut cache)
+    resolve(&s.pair.graph.children, &s.pair.graph.work, s.root, &mut cache)
 }
 
-fn realworld_rayon(s: &PreparedScenario) -> u64 {
+fn realworld_rayon(s: &Scenario) -> u64 {
     use rayon::prelude::*;
     fn resolve(children: &[Vec<NodeId>], work: &WorkSpec, node: NodeId) -> u64 {
         work.do_graph();
@@ -100,5 +77,5 @@ fn realworld_rayon(s: &PreparedScenario) -> u64 {
         }
         work.do_finalize(&heap)
     }
-    resolve(&s.children, &s.work, s.root)
+    resolve(&s.pair.graph.children, &s.pair.graph.work, s.root)
 }

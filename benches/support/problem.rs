@@ -1,13 +1,22 @@
-//! BenchProblem<N>: the generic fold problem that all hylic runners operate on.
+//! What every runner of a workload is given.
 
-use hylic::domain::shared as dom;
+use hylic::prelude::*;
 
-/// A prepared fold problem, generic over node type.
-/// Hylic runners consume this uniformly — no node-type-specific code.
-pub struct BenchProblem<N: 'static> {
+pub struct BenchProblem<N, G, A: Algebra<N>> {
     pub name: String,
-    pub fold: dom::Fold<N, u64, u64>,
-    pub treeish: hylic::graph::Treeish<N>,
+    pub pair: Hylo<N, G, A>,
     pub root: N,
-    pub expected: u64,
+    pub expected: A::Out,
+}
+
+impl<N: Clone, G: Coalgebra<N>, A: Algebra<N>> BenchProblem<N, G, A> {
+    pub fn new(name: String, pair: Hylo<N, G, A>, root: N) -> Self {
+        let expected = pair.run(&Fused, root.clone());
+        BenchProblem {
+            name,
+            pair,
+            root,
+            expected,
+        }
+    }
 }
