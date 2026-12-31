@@ -15,9 +15,12 @@ def verdicts(table: Table, mode: str, other: str) -> dict:
 
 
 def sentence(found: dict, subject: str, other: str, suite: str) -> str:
+    by_size = sorted((abs(v[0]), v[0], w) for w, v in found.items())
+    (within, _, _), (_, most, where) = by_size[-2:]
     count = {w: sum(v[2] == w for v in found.values()) for w in ("faster", "even", "slower")}
     return (f"On the {len(found)} workloads of the {suite}, {subject} is faster than {other} on {count['faster']}, "
-            f"even with it on {count['even']} and slower on {count['slower']}.")
+            f"even with it on {count['even']} and slower on {count['slower']}. "
+            f"The difference is {most:+.1f}% on {where} and at most {within:.1f}% on the others.")
 
 
 def fragment(found: dict, subject: str, other: str, about: str) -> str:
